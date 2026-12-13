@@ -28,6 +28,9 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 body.ed #cv{display:block}body.ed #demo{display:none}
 #shade{position:fixed;inset:0;background:rgba(8,7,6,.56);transition:opacity .35s;pointer-events:none}
 body.clean #shade{opacity:0}
+#cv2{position:fixed;left:50%;top:50%;translate:-50% -50%;display:none;background:#000;z-index:3;box-shadow:0 0 70px 34px rgba(0,0,0,.82),0 0 200px 90px rgba(0,0,0,.45);animation:fin .45s ease both}
+body.clean #cv2{display:block}
+@keyframes fin{from{opacity:0;scale:.96}}
 #landing{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;gap:10px;text-shadow:0 2px 24px rgba(0,0,0,.45)}
 #landing h1{font:600 clamp(52px,10vw,104px)/1 Fraunces,Georgia,serif;letter-spacing:-.01em;margin:0}
 #landing p{margin:0 0 18px;font-size:clamp(17px,2.2vw,21px);color:#d9d2c6}
@@ -38,6 +41,7 @@ body.ed #landing{display:none}
 <video id="demo" src="demo.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
 <canvas id="cv" aria-label="Animación de zoom infinito con tus fotos"></canvas>
 <div id="shade"></div>
+<canvas id="cv2" aria-label="Video en su tamaño real"></canvas>
 
 <section id="landing">
   <h1>Zoom infinito</h1>
@@ -70,6 +74,26 @@ body.clean #back{display:grid}
   <button type="button" id="bExp" aria-label="Descargar video" title="Descargar video"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M4.5 15.5v2.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2.5"/></svg></button>
   <button type="button" id="bEye" aria-label="Vista previa limpia" title="Vista previa limpia"><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
 </nav>
+<style>
+#editor{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(0,0,0,.55);padding:16px;animation:fin .3s ease both}
+.ebox{width:min(520px,100%);background:var(--glass);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);padding:16px 18px 18px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.ebox h3{font:600 22px/1.2 Fraunces,Georgia,serif;margin:0 0 12px;text-align:center}
+#edc{display:block;margin:0 auto;border-radius:4px;touch-action:none;cursor:grab;background:#000;box-shadow:0 0 0 1px var(--line)}
+#edc:active{cursor:grabbing}
+.ebtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.ok{min-height:44px;border:0;border-radius:7px;background:var(--ivory);color:#1a1816;font-weight:600;font-size:16px}
+.zrow{display:grid;grid-template-columns:auto minmax(0,1fr) 48px;gap:12px;align-items:center;margin-top:14px;font-size:15px}
+.zrow output{text-align:right}
+</style>
+<div id="editor" hidden role="dialog" aria-modal="true" aria-labelledby="edH">
+  <div class="ebox">
+    <h3 id="edH">Ajustar encuadre</h3>
+    <canvas id="edc" aria-label="Arrastra para mover la foto"></canvas>
+    <div class="zrow"><label for="edz">Zoom</label><input type="range" id="edz" min="1" max="4" step="0.01"><output id="edzO"></output></div>
+    <p class="note">Arrastra la foto para moverla. En celular pellizca para acercar; en computadora usa la rueda del mouse.</p>
+    <div class="ebtns"><button type="button" class="gbtn" id="edReset">Restablecer</button><button type="button" class="ok" id="edOk">Listo</button></div>
+  </div>
+</div>
 <button type="button" id="back" aria-label="Volver a editar"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
 
 <style>
@@ -118,11 +142,12 @@ select option{background:#24211e;color:var(--ivory)}
 .note{font-size:14px;color:var(--mute);margin:6px 0 0}
 .gbtn{min-height:44px;border-radius:7px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.04);font-size:14px;line-height:1.15;padding:4px 8px;display:grid;place-items:center;text-align:center}
 .gbtn:hover{background:rgba(255,255,255,.1)}
-.thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.thumbs{display:flex;flex-wrap:wrap;gap:16px 18px;padding:10px 8px 2px}
 .tb{position:relative;width:64px;cursor:grab}
-.tb img{display:block;width:64px;height:48px;object-fit:cover;border-radius:4px}
+.tb img{display:block;width:64px;max-height:96px;object-fit:cover;border-radius:4px}
 .tb.drag{opacity:.35}.tb.over img{outline:2px solid var(--ivory)}
 .tb .x{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:0;background:#1a1816;font-size:14px;line-height:1;display:grid;place-items:center;box-shadow:0 0 0 1px var(--line)}
+.tb .edb{right:auto;left:-7px}.tb .edb svg{width:12px;height:12px}
 .tb .mv{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
 .tb .mv button{border:0;background:none;width:22px;height:22px;padding:0;color:var(--ivory)}
 .addt{width:64px;height:48px;border:1px dashed rgba(255,255,255,.45);border-radius:4px;display:grid;place-items:center;font-size:22px}
@@ -138,6 +163,10 @@ select option{background:#24211e;color:var(--ivory)}
   <div class="pane" id="pVideo">
     <div class="hrow"><h3>Formato</h3></div>
     <div class="seg" id="ratio"><button type="button" data-r="4:3">4:3</button><button type="button" data-r="9:16">9:16</button><button type="button" data-r="1:1">1:1</button><button type="button" data-r="16:9">16:9</button></div>
+    <h3>Fotos, en orden</h3>
+    <div class="thumbs" id="thumbs"></div>
+    <input type="file" id="file2" class="sr" accept="image/*" multiple tabindex="-1">
+    <p class="note">Arrastra o usa las flechas para cambiar el orden. El lápiz sirve para ajustar el encuadre.</p>
     <h3>Movimiento</h3>
     <div class="rw"><label for="fx">Cuadros por segundo del salto</label><output id="fxO"></output><input type="range" id="fx" min="3" max="15" step="1"></div>
     <div class="rw"><label for="steps">Saltos para alejarse</label><output id="stepsO"></output><input type="range" id="steps" min="3" max="20" step="1"></div>
@@ -152,10 +181,6 @@ select option{background:#24211e;color:var(--ivory)}
     <label class="chk"><input type="checkbox" id="shadow"> Sombra</label>
     <label class="chk"><input type="checkbox" id="border"> Borde blanco</label>
     <button type="button" class="gbtn" id="shuffle" style="width:100%;margin-top:8px">Reacomodar posiciones</button>
-    <h3>Fotos, en orden</h3>
-    <div class="thumbs" id="thumbs"></div>
-    <input type="file" id="file2" class="sr" accept="image/*" multiple tabindex="-1">
-    <p class="note">Arrastra o usa las flechas para cambiar el orden.</p>
   </div>
 
 <style>
@@ -234,7 +259,7 @@ const DEF_CUT=[90.4,102.4];
 let S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem('zoominf3')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('zoominf3',JSON.stringify(S))}catch(e){}};
-const cv=$('cv'),ctx=cv.getContext('2d');
+const cv=$('cv'),ctx=cv.getContext('2d'),cv2=$('cv2'),ctx2=cv2.getContext('2d');
 let imgs=[]; // {bmp, url, levels:[canvas...], key}
 let seed=Math.random()*1e9|0, layout=[];
 
@@ -251,14 +276,17 @@ function makeLayout(){
 // ---------- image cache (cover-crop to aspect, with smaller copies) ----------
 function aspect(){const[a,b]=RATIOS[S.ratio];return a/b}
 function prep(im){
-  const A=aspect(),key=S.ratio;if(im.key===key)return;
-  const bw=im.bmp.width,bh=im.bmp.height;let sw=bw,sh=bw/A;if(sh>bh){sh=bh;sw=bh*A}
-  const sx=(bw-sw)/2,sy=(bh-sh)/2;
+  const A=aspect(),cr=im.crop||{z:1,x:0,y:0},key=S.ratio+'|'+cr.z+'|'+cr.x+'|'+cr.y;if(im.key===key)return;
+  const[sx,sy,sw,sh]=cropRect(im,A);
   let W=A>=1?1920:Math.round(1920*A),H=Math.round(W/A);
   const lv=[];let c=document.createElement('canvas');c.width=W;c.height=H;
   const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im.bmp,sx,sy,sw,sh,0,0,W,H);lv.push(c);
   while(W>48){W=Math.round(W/2);H=Math.round(H/2);const n=document.createElement('canvas');n.width=W;n.height=H;const ng=n.getContext('2d');ng.imageSmoothingQuality='high';ng.drawImage(c,0,0,W,H);lv.push(n);c=n}
   im.levels=lv;im.key=key;
+}
+function cropRect(im,A){
+  const bw=im.bmp.width,bh=im.bmp.height,cr=im.crop||{z:1,x:0,y:0};let sw=bw,sh=bw/A;if(sh>bh){sh=bh;sw=bh*A}
+  sw/=cr.z;sh/=cr.z;return[(bw-sw)/2*(1+cr.x),(bh-sh)/2*(1+cr.y),sw,sh];
 }
 function pick(im,w){let b=im.levels[0];for(const l of im.levels){if(l.width>=w*0.9)b=l;else break}return b}
 
@@ -326,10 +354,13 @@ function sizeCanvas(){
   let W=vw,H=W/A;if(H<vh){H=vh;W=H*A}
   const m=Math.min(1,2400/Math.max(W,H));W=Math.round(W*m);H=Math.round(H*m);
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}lastKey='';
+  let w2=innerWidth*.86,h2=w2/A;if(h2>innerHeight*.78){h2=innerHeight*.78;w2=h2*A}
+  cv2.style.width=w2+'px';cv2.style.height=h2+'px';
+  const W2=Math.round(w2*dpr),H2=Math.round(h2*dpr);if(cv2.width!==W2||cv2.height!==H2){cv2.width=W2;cv2.height=H2}
 }
 function tick(){
   if(imgs.length){const st=stepAt((performance.now()-t0)/1000)%totalSteps(),key=st+'|'+cv.width+'|'+ver;
-    if(key!==lastKey){render(ctx,cv.width,cv.height,st);lastKey=key}}
+    if(key!==lastKey){render(ctx,cv.width,cv.height,st);if(document.body.classList.contains('clean'))render(ctx2,cv2.width,cv2.height,st);lastKey=key}}
   requestAnimationFrame(tick);
 }
 const dirty=()=>{ver++;updDur()};
@@ -362,7 +393,7 @@ function dockDown(){wasHero=document.body.classList.contains('hero');document.bo
 $('bSet').onclick=()=>{dockDown();view=view==='set'?null:'set';show();wasHero=false};
 $('bExp').onclick=()=>{dockDown();view=view==='exp'?null:'exp';show();wasHero=false};
 tabB.forEach(b=>b.onclick=()=>{tab=b.dataset.t;show()});
-$('bEye').onclick=()=>{document.body.classList.add('clean');playMusic()};
+$('bEye').onclick=()=>{document.body.classList.add('clean');lastKey='';playMusic()};
 const unclean=()=>{document.body.classList.remove('clean')};
 $('back').onclick=unclean;
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.body.classList.contains('clean'))unclean();else if(view){view=null;show()}}});
@@ -393,14 +424,15 @@ function drawThumbs(){
   const el=$('thumbs');el.textContent='';
   imgs.forEach((im,i)=>{
     const d=document.createElement('div');d.className='tb';d.draggable=true;
-    const img=document.createElement('img');img.src=im.url;img.alt='Foto '+(i+1);
+    const img=document.createElement('img');prep(im);const tl=im.levels.slice().reverse().find(l=>l.width>=128)||im.levels[0];img.src=tl.toDataURL('image/jpeg',.75);img.alt='Foto '+(i+1);img.style.aspectRatio=S.ratio.replace(':','/');img.style.height='auto';
+    const ed=document.createElement('button');ed.type='button';ed.className='x edb';ed.innerHTML='<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14.5 7.5 3 3"/></svg>';ed.setAttribute('aria-label','Editar encuadre de la foto '+(i+1));ed.onclick=()=>openEditor(i);
     const x=document.createElement('button');x.type='button';x.className='x';x.textContent='×';x.setAttribute('aria-label','Quitar foto '+(i+1));
     x.onclick=()=>{if(imgs.length<2)return;imgs.splice(i,1);makeLayout();drawThumbs();dirty()};
     const mv=document.createElement('div');mv.className='mv';
     const mk=(t,l,j)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-label',l);b.onclick=()=>move(i,j);return b};
     const n=document.createElement('span');n.textContent=i+1;
     mv.append(mk('‹','Mover antes',i-1),n,mk('›','Mover después',i+1));
-    d.append(img,x,mv);
+    d.append(img,ed,x,mv);
     d.ondragstart=e=>{dragI=i;d.classList.add('drag');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i))};
     d.ondragend=()=>{d.classList.remove('drag');dragI=-1};
     d.ondragover=e=>{if(dragI<0)return;e.preventDefault();d.classList.add('over')};
@@ -553,8 +585,10 @@ function outSize(){
   if(a>=b){H=short;W=Math.round(short*a/b)}else{W=short;H=Math.round(short*b/a)}
   return[W&~1,H&~1];
 }
+const isApple=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)||(/Safari\//.test(navigator.userAgent)&&!/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/.test(navigator.userAgent));
 $('exp').onclick=async()=>{
   if(!imgs.length)return;
+  if(aud){try{AC().resume()}catch(e){}}
   const btn=$('exp');btn.disabled=true;$('expT').textContent='Creando video…';$('expBox').hidden=false;$('out').textContent='';
   const msg=$('expMsg'),bar=$('progI');
   try{await document.fonts.load(`500 20px Inter`)}catch(e){}
@@ -565,6 +599,8 @@ $('exp').onclick=async()=>{
   const stepOf=k=>Math.floor(k*S.fx/FPS+1e-6)%tot;
   try{
     if(!('VideoEncoder' in window)||!window.Mp4Muxer)throw new Error('nowc');
+    // Safari's own audio encoder is unreliable, so with music it records instead (Safari then writes AAC audio itself)
+    if(abuf&&isApple)throw new Error('nowc');
     let cfg=null;
     for(const codec of['avc1.640028','avc1.4d0028','avc1.42e028','avc1.640033','avc1.42e033']){
       const c={codec,width:W,height:H,bitrate:W*H*5,framerate:FPS,avc:{format:'avc'}};
@@ -574,13 +610,13 @@ $('exp').onclick=async()=>{
     let acfg=null,acodec=null;
     if(abuf){
       if(!('AudioEncoder' in window))throw new Error('nowc');
-      for(const[c,m]of[['mp4a.40.2','aac'],['opus','opus']]){const t={codec:c,sampleRate:48000,numberOfChannels:2,bitrate:192000};try{if((await AudioEncoder.isConfigSupported(t)).supported){acfg=t;acodec=m;break}}catch(e){}}
+      for(const[c,m]of[['mp4a.40.2','aac']]){const t={codec:c,sampleRate:48000,numberOfChannels:2,bitrate:192000,aac:{format:'aac'}};try{if((await AudioEncoder.isConfigSupported(t)).supported){acfg=t;acodec=m;break}}catch(e){}}
       if(!acfg)throw new Error('nowc');
     }
     const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},...(abuf?{audio:{codec:acodec,numberOfChannels:2,sampleRate:48000}}:{}),fastStart:'in-memory'});
     if(abuf){
       msg.textContent='Codificando la música…';
-      let aerr=null;const aenc=new AudioEncoder({output:(ch,meta)=>muxer.addAudioChunk(ch,meta),error:e=>aerr=e});
+      let aerr=null;const aenc=new AudioEncoder({output:(ch,meta)=>{if(meta&&meta.decoderConfig&&!meta.decoderConfig.description)meta={...meta,decoderConfig:{...meta.decoderConfig,description:new Uint8Array([0x11,0x90])}};muxer.addAudioChunk(ch,meta)},error:e=>aerr=e});
       aenc.configure(acfg);
       const L=abuf.getChannelData(0),R=abuf.getChannelData(1),n=L.length;
       for(let i=0;i<n;i+=4800){const m=Math.min(4800,n-i),d=new Float32Array(m*2);d.set(L.subarray(i,i+m),0);d.set(R.subarray(i,i+m),m);
@@ -607,19 +643,22 @@ $('exp').onclick=async()=>{
     if(e.message!=='nowc'){console.error(e)}
     // fallback: real-time recording
     try{
-      const mime=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
+      const list=abuf?['video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs="avc1.42E01E,mp4a.40.2"','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']:['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];
+      const mime=list.find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));
       if(!mime)throw new Error('Este navegador no puede crear video. Prueba con Chrome, Edge o Safari recientes.');
-      msg.textContent='Grabando en tiempo real…';
+      msg.textContent='Grabando en tiempo real, mantén esta pantalla abierta…';
+      oc.style.cssText='position:fixed;left:-10000px;top:0;width:2px;height:2px;pointer-events:none';document.body.append(oc);
+      const wasPlaying=!!asrc;stopAudio();
       const stream=oc.captureStream(FPS);let asn=null;
-      if(abuf){const c=AC(),dst=c.createMediaStreamDestination();asn=c.createBufferSource();asn.buffer=abuf;asn.connect(dst);dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}
+      if(abuf){const c=AC();try{await c.resume()}catch(e){}const dst=c.createMediaStreamDestination();asn=c.createBufferSource();asn.buffer=abuf;asn.connect(dst);dst.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}
       const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:W*H*5}),chunks=[];
       rec.ondataavailable=ev=>ev.data.size&&chunks.push(ev.data);
       const done=new Promise(r=>rec.onstop=r);
       const len=frames/FPS;render(og,W,H,0);rec.start(200);if(asn)asn.start();const s0=performance.now();let prev=-1;
       await new Promise(res=>{const loop=()=>{const t=(performance.now()-s0)/1000;if(t>=len){res();return}
         const st=stepOf(Math.floor(t*FPS));if(st!==prev){render(og,W,H,st);prev=st}
-        bar.style.width=(t/len*100)+'%';requestAnimationFrame(loop)};loop()});
-      rec.stop();await done;
+        bar.style.width=(t/len*100)+'%';$('expT').textContent=`Grabando… ${Math.round(t/len*100)}%`;requestAnimationFrame(loop)};loop()});
+      rec.stop();await done;oc.remove();if(wasPlaying)playMusic();
       const ext=mime.includes('mp4')?'mp4':'webm';bar.style.width='100%';msg.textContent=`Video listo (${ext.toUpperCase()}).`;
       await offerFile(new Blob(chunks,{type:mime.split(';')[0]}),'zoom-infinito.'+ext);
     }catch(e2){msg.textContent=e2.message||String(e2)}
@@ -627,6 +666,40 @@ $('exp').onclick=async()=>{
   btn.disabled=false;$('expT').textContent='Crear video MP4';bar.style.width='0';
 };
 
+
+// ---------- crop editor ----------
+let edI=-1;const edc=$('edc'),eg=edc.getContext('2d'),ptrs=new Map();let pinch=0;
+function edSize(){const A=aspect(),bw=Math.min(484,innerWidth-68);let w=bw,h=w/A;const mh=innerHeight*.55;if(h>mh){h=mh;w=h*A}
+  const dpr=Math.min(2,devicePixelRatio||1);edc.style.width=w+'px';edc.style.height=h+'px';edc.width=Math.round(w*dpr);edc.height=Math.round(h*dpr)}
+function edDraw(){
+  const im=imgs[edI];if(!im)return;const[sx,sy,sw,sh]=cropRect(im,aspect()),W=edc.width,H=edc.height;
+  eg.imageSmoothingQuality='high';eg.drawImage(im.bmp,sx,sy,sw,sh,0,0,W,H);
+  eg.strokeStyle='rgba(255,255,255,.35)';eg.lineWidth=1;eg.beginPath();
+  for(const f of[1/3,2/3]){eg.moveTo(W*f,0);eg.lineTo(W*f,H);eg.moveTo(0,H*f);eg.lineTo(W,H*f)}eg.stroke();
+  const z=(im.crop||{z:1}).z;$('edz').value=z;fill($('edz'));$('edzO').textContent=z.toFixed(1)+'×';
+}
+function edSet(c){const im=imgs[edI];c.z=Math.max(1,Math.min(4,c.z));c.x=Math.max(-1,Math.min(1,c.x));c.y=Math.max(-1,Math.min(1,c.y));im.crop=c;im.key=null;edDraw();lastKey='';ver++}
+function edMove(dx,dy){
+  const im=imgs[edI],c={...(im.crop||{z:1,x:0,y:0})},[,,sw,sh]=cropRect(im,aspect()),r=edc.getBoundingClientRect();
+  const fx=(im.bmp.width-sw)/2,fy=(im.bmp.height-sh)/2;
+  if(fx>.5)c.x-=dx*sw/r.width/fx;if(fy>.5)c.y-=dy*sh/r.height/fy;edSet(c);
+}
+const edZoom=z=>edSet({...(imgs[edI].crop||{z:1,x:0,y:0}),z});
+function openEditor(i){edI=i;$('editor').hidden=false;edSize();edDraw();$('edOk').focus()}
+function closeEditor(){if(edI<0)return;$('editor').hidden=true;edI=-1;drawThumbs();dirty()}
+edc.onpointerdown=e=>{edc.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});pinch=0};
+edc.onpointermove=e=>{const p=ptrs.get(e.pointerId);if(!p)return;
+  if(ptrs.size===1){edMove(e.clientX-p.x,e.clientY-p.y)}
+  else if(ptrs.size===2){const[a,b]=[...ptrs.values()],d0=Math.hypot(a.x-b.x,a.y-b.y);p.x=e.clientX;p.y=e.clientY;const[c2,d2]=[...ptrs.values()],d1=Math.hypot(c2.x-d2.x,c2.y-d2.y);if(d0>0)edZoom((imgs[edI].crop||{z:1}).z*d1/d0);return}
+  p.x=e.clientX;p.y=e.clientY};
+edc.onpointerup=edc.onpointercancel=e=>ptrs.delete(e.pointerId);
+edc.addEventListener('wheel',e=>{e.preventDefault();edZoom((imgs[edI].crop||{z:1}).z*Math.exp(-e.deltaY*.0015))},{passive:false});
+$('edz').oninput=()=>edZoom(+$('edz').value);
+$('edReset').onclick=()=>edSet({z:1,x:0,y:0});
+$('edOk').onclick=closeEditor;
+$('editor').onclick=e=>{if(e.target===$('editor'))closeEditor()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&edI>=0){e.stopImmediatePropagation();closeEditor()}},true);
+addEventListener('resize',()=>{if(edI>=0){edSize();edDraw()}});
 
 sizeCanvas();updDur();show();requestAnimationFrame(tick);
 }
