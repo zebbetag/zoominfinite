@@ -6,7 +6,7 @@
 <title>Zoom infinito de fotos</title>
 <meta name="claude:search" content="Generador de videos con efecto zoom infinito: cada foto aparece dentro de la siguiente y la cámara se aleja a saltos, como stop motion, en un loop sin corte. El video ocupa toda la pantalla con una tarjeta flotante oscura y translúcida para ajustar video, música y texto, y un dock inferior con tres iconos. Subes tus fotos y una canción que recortas sobre su forma de onda, y exportas un MP4. Parecido a los videos 'my year in pictures' o al efecto Droste.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Inter:wght@500&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Inter:wght@500&family=VT323&family=Special+Elite&family=Courier+Prime&family=Playfair+Display:ital,wght@1,500&family=Abril+Fatface&family=Yellowtail&family=Monoton&family=Rye&family=Cormorant+Garamond:ital,wght@1,500&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--ivory:#f3eee4;--mute:#b5ada0;--line:rgba(255,255,255,.14);--glass:rgba(30,28,26,.58);--acc:#B83B35;--serif:"Source Serif 4",Georgia,serif}
 *{box-sizing:border-box;min-width:0}
@@ -152,6 +152,11 @@ select option{background:#24211e;color:var(--ivory)}
 .fchip canvas{width:100%;height:auto;border-radius:4px;display:block;outline:1.5px solid transparent;outline-offset:2px;transition:outline-color .2s}
 .fchip[aria-pressed=true]{color:var(--ivory)}.fchip[aria-pressed=true] canvas{outline-color:var(--ivory)}
 .fchip:hover canvas{outline-color:rgba(255,255,255,.4)}
+.fonts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fo{min-height:62px;border-radius:7px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.03);display:grid;gap:2px;place-content:center;text-align:center;padding:6px}
+.fo b{font-weight:inherit;font-size:20px;line-height:1.1;color:var(--ivory);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fo span{font:12px/1.2 var(--serif);color:var(--mute)}
+.fo[aria-pressed=true]{border-color:var(--ivory);background:rgba(255,255,255,.1)}
 .tb .edb{right:auto;left:-7px}.tb .edb svg{width:12px;height:12px}
 .tb .mv{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
 .tb .mv button{border:0;background:none;width:22px;height:22px;padding:0;color:var(--ivory)}
@@ -231,19 +236,33 @@ select option{background:#24211e;color:var(--ivory)}
       <div class="f"><label for="tR">Derecha</label><input class="in" type="text" id="tR" maxlength="40"></div>
     </div>
     <div class="f"><span style="display:flex;justify-content:space-between"><label for="tS">Tamaño</label><output id="tSO"></output></span><input type="range" id="tS" min="0" max="8" step="0.5"></div>
+    <h3>Fuente</h3>
+    <div class="fonts" id="fonts"></div>
   </div>
 
 <style>
 #pExport:not([hidden]){display:flex;flex-direction:column}
 .ein{margin:auto 0;width:100%}
 #pExport h3{text-align:center;font:600 24px/1.2 Fraunces,Georgia,serif;margin:6px 0 16px}
+.erow{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:10px;margin-top:14px}
+.erow .ebtn{margin-top:0;font-size:16px}
+.dbtn{min-height:48px;border:0;border-radius:7px;background:#C8962E;color:#1f1608;font-weight:600;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:7px;transition:background .2s}
+.dbtn:hover{background:#d6a43b}.dbtn svg{width:19px;height:19px}
+.dtxt{text-align:center;color:#ddd6ca;font-size:15px;margin:0 0 16px}
+.damts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.damt{display:grid;place-items:center;gap:0;min-height:76px;border-radius:9px;border:1px solid rgba(200,150,46,.7);background:rgba(200,150,46,.12);color:var(--ivory);text-decoration:none;transition:background .2s,transform .2s}
+.damt:hover{background:rgba(200,150,46,.28);transform:translateY(-2px)}
+.damt b{font:600 26px/1 Fraunces,Georgia,serif}.damt span{font-size:13px;color:#e3c98f;letter-spacing:.04em}
+.dback{width:100%;margin-top:14px;display:flex;gap:8px;align-items:center;justify-content:center}.dback svg{width:18px;height:18px}
+#donate h3{text-align:center;font:600 24px/1.2 Fraunces,Georgia,serif;margin:6px 0 10px}
+#donate:not([hidden]),#expMain:not([hidden]){animation:fin .35s ease both}
 .ebtn{position:relative;overflow:hidden;width:100%;min-height:48px;border:0;border-radius:7px;background:var(--acc);color:#fff;font-weight:600;font-size:17px;margin-top:14px}
 .ebtn:disabled{cursor:default}
 .ebtn i{position:absolute;inset:0 auto 0 0;width:0;background:rgba(255,255,255,.18)}
 .ebtn span{position:relative}
 #out .gbtn{width:100%;margin-top:10px}
 </style>
-  <div class="pane" id="pExport" hidden><div class="ein">
+  <div class="pane" id="pExport" hidden><div class="ein" id="expMain">
     <h3>Exportar</h3>
     <div class="two">
       <div class="f"><label for="res">Calidad</label><select id="res"><option value="1080">1080p</option><option value="720">720p</option></select></div>
@@ -251,9 +270,23 @@ select option{background:#24211e;color:var(--ivory)}
     </div>
     <div class="f"><label for="durM">Duración del video</label><select id="durM"><option value="loops">Según las vueltas</option><option value="music" id="durMus" disabled>Igual al corte de la música</option></select></div>
     <p class="note" id="expLen"></p>
-    <button class="ebtn" id="exp" type="button"><i id="progI"></i><span id="expT">Crear video MP4</span></button>
+    <div class="erow">
+      <button class="ebtn" id="exp" type="button"><i id="progI"></i><span id="expT">Crear video MP4</span></button>
+      <button class="dbtn" id="donar" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M17 8h1.5a2.5 2.5 0 0 1 0 5H17M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM8 2.5c0 1 1 1 1 2s-1 1-1 2M12 2.5c0 1 1 1 1 2s-1 1-1 2"/></svg>Donar</button>
+    </div>
     <div id="expBox" hidden><p class="note" id="expMsg"></p></div>
     <div id="out"></div>
+  </div>
+  <div class="ein" id="donate" hidden>
+    <h3>Apóyame</h3>
+    <p class="dtxt">Con tu donación sigo creando más herramientas como esta. ¿Tienes una idea? Déjame en los comentarios qué proyecto te gustaría que hiciera después.</p>
+    <div class="damts">
+      <a class="damt" href="https://mpago.la/2bBf9sD" target="_blank" rel="noopener"><b>$10</b><span>MXN</span></a>
+      <a class="damt" href="https://mpago.la/1Ska4oX" target="_blank" rel="noopener"><b>$30</b><span>MXN</span></a>
+      <a class="damt" href="https://mpago.la/2JNGcKw" target="_blank" rel="noopener"><b>$50</b><span>MXN</span></a>
+    </div>
+    <p class="note" style="text-align:center;margin-top:10px">El pago se hace en Mercado Pago, de forma segura.</p>
+    <button type="button" class="gbtn dback" id="dBack"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Volver a exportar</button>
   </div></div>
 </section>
 
@@ -262,11 +295,11 @@ select option{background:#24211e;color:var(--ivory)}
 {
 const $=id=>document.getElementById(id);
 const RATIOS={'4:3':[4,3],'9:16':[9,16],'1:1':[1,1],'16:9':[16,9]};
-const DEF={filter:'sueno',fInt:100,ratio:'4:3',fx:6,steps:6,hold:3,ease:'lin',jit:10,smin:12,smax:22,shadow:true,border:false,tL:'my 2026',tR:'in pictures',tS:3.5,res:'1080',loops:'1',durM:'loops',aV:100,aFi:false,aFo:false};
+const DEF={font:'inter',filter:'none',fInt:100,ratio:'4:3',fx:6,steps:6,hold:3,ease:'lin',jit:10,smin:12,smax:22,shadow:true,border:false,tL:'my 2026',tR:'in pictures',tS:3.5,res:'1080',loops:'1',durM:'loops',aV:100,aFi:false,aFo:false};
 const DEF_CUT=[90.4,102.4];
 let S={...DEF};
 try{Object.assign(S,JSON.parse(localStorage.getItem('zoominf3')||'{}'))}catch(e){}
-if(!S.v4){S.filter='sueno';S.v4=1}
+if(!S.v5){S.filter='none';S.v5=1}
 const save=()=>{try{localStorage.setItem('zoominf3',JSON.stringify(S))}catch(e){}};
 const cv=$('cv'),ctx=cv.getContext('2d'),cv2=$('cv2'),ctx2=cv2.getContext('2d');
 let imgs=[]; // {bmp, url, levels:[canvas...], key}
@@ -293,6 +326,21 @@ function prep(im){
   while(W>48){W=Math.round(W/2);H=Math.round(H/2);const n=document.createElement('canvas');n.width=W;n.height=H;const ng=n.getContext('2d');ng.imageSmoothingQuality='high';ng.drawImage(c,0,0,W,H);lv.push(n);c=n}
   im.levels=lv;im.key=key;
 }
+const FONTS=[
+  {id:'inter',name:'Original',css:'500 {s}px Inter, Helvetica, sans-serif',k:1},
+  {id:'maquina',name:'Máquina de escribir',css:'400 {s}px "Special Elite", monospace',k:1.05},
+  {id:'courier',name:'Courier',css:'400 {s}px "Courier Prime", monospace',k:1.05},
+  {id:'clasica',name:'Clásica',css:'italic 500 {s}px "Playfair Display", serif',k:1.1},
+  {id:'editorial',name:'Editorial',css:'500 {s}px Fraunces, serif',k:1.05},
+  {id:'cartel',name:'Cartel',css:'400 {s}px "Abril Fatface", serif',k:1.1},
+  {id:'firma',name:'Firma retro',css:'400 {s}px Yellowtail, cursive',k:1.35},
+  {id:'neon',name:'Neón 80s',css:'400 {s}px Monoton, sans-serif',k:1},
+  {id:'vhs',name:'VHS',css:'400 {s}px VT323, monospace',k:1.4},
+  {id:'western',name:'Western',css:'400 {s}px Rye, serif',k:1},
+  {id:'poesia',name:'Poesía',css:'italic 500 {s}px "Cormorant Garamond", serif',k:1.3}
+];
+const curFont=()=>FONTS.find(f=>f.id===S.font)||FONTS[0];
+function fontStr(px){const f=curFont();return f.css.replace('{s}',(px*f.k).toFixed(1))}
 function cropRect(im,A){
   const bw=im.bmp.width,bh=im.bmp.height,cr=im.crop||{z:1,x:0,y:0};let sw=bw,sh=bw/A;if(sh>bh){sh=bh;sw=bh*A}
   sw/=cr.z;sh/=cr.z;return[(bw-sw)/2*(1+cr.x),(bh-sh)/2*(1+cr.y),sw,sh];
@@ -347,7 +395,7 @@ function render(g,W,H,step){
   // text
   if(S.tS>0&&(S.tL||S.tR)){
     const fs=Math.max(8,Math.min(W,H)*S.tS/100);
-    g.font=`500 ${fs}px Inter, Helvetica, Arial, sans-serif`;g.textBaseline='middle';g.fillStyle='#fff';
+    g.font=fontStr(fs);g.textBaseline='middle';g.fillStyle='#fff';
     g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=fs*.4;
     const m=W*.045,y=H/2;
     g.textAlign='left';g.fillText(S.tL,m,y);g.textAlign='right';g.fillText(S.tR,W-m,y);
@@ -395,7 +443,7 @@ function show(){
   tabB.forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
   if(view==='set'&&tab==='pMusic')requestAnimationFrame(drawWave);
   if(view==='set'&&tab==='pVideo')requestAnimationFrame(updDown);
-  if(view==='exp')updDur();
+  if(view==='exp'){updDur();if(!$('donate').hidden){$('donate').hidden=true;$('expMain').hidden=false}}
 }
 let wasHero=false;
 function dockDown(){wasHero=document.body.classList.contains('hero');document.body.classList.remove('hero')}
@@ -553,6 +601,18 @@ function drawFilterChips(){
 {const el=$('fInt'),o=$('fIntO');el.value=S.fInt;o.textContent=S.fInt+'%';fill(el);
   el.oninput=()=>{o.textContent=el.value+'%';fill(el)};
   el.onchange=()=>{S.fInt=+el.value;save();lastKey='';ver++;drawThumbs();drawFilterChips()}}
+function drawFonts(){
+  const el=$('fonts');el.textContent='';
+  FONTS.forEach(F=>{const b=document.createElement('button');b.type='button';b.className='fo';b.setAttribute('aria-pressed',S.font===F.id);
+    const t=document.createElement('b');t.textContent=S.tL||'my 2026';t.style.font=F.css.replace('{s}',String(Math.round(18*F.k)));
+    const n=document.createElement('span');n.textContent=F.name;b.append(t,n);
+    b.onclick=()=>{S.font=F.id;save();el.querySelectorAll('.fo').forEach(x=>x.setAttribute('aria-pressed',x===b));const go=()=>{ver++;lastKey=''};go();try{document.fonts.load(fontStr(40)).then(go)}catch(e){}};
+    el.append(b)});
+}
+drawFonts();try{document.fonts.load(fontStr(40)).then(()=>{ver++;lastKey=''})}catch(e){}
+$('tL').addEventListener('change',drawFonts);
+$('donar').onclick=()=>{$('expMain').hidden=true;$('donate').hidden=false;$('dBack').focus()};
+$('dBack').onclick=()=>{$('donate').hidden=true;$('expMain').hidden=false;$('donar').focus()};
 // ---------- photos ----------
 let dragI=-1;
 function drawThumbs(){
@@ -726,7 +786,7 @@ $('exp').onclick=async()=>{
   if(aud){try{AC().resume()}catch(e){}}
   const btn=$('exp');btn.disabled=true;$('expT').textContent='Creando video…';$('expBox').hidden=false;$('out').textContent='';
   const msg=$('expMsg'),bar=$('progI');
-  try{await document.fonts.load(`500 20px Inter`)}catch(e){}
+  try{await document.fonts.load(fontStr(40))}catch(e){}
   const[W,H]=outSize(),FPS=30,loops=+S.loops;
   const tot=totalSteps(),frames=Math.max(1,Math.round(videoSec()*FPS));
   let abuf=null;if(aud){msg.textContent='Preparando la música…';abuf=await renderAudio(frames/FPS)}
