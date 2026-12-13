@@ -437,8 +437,9 @@ function sizeCanvas(){
   cv2.style.width=w2+'px';cv2.style.height=h2+'px';
   const W2=Math.round(w2*dpr),H2=Math.round(h2*dpr);if(cv2.width!==W2||cv2.height!==H2){cv2.width=W2;cv2.height=H2}
 }
+let exporting=false;
 function tick(){
-  if(imgs.length){const st=stepAt((performance.now()-t0)/1000)%totalSteps(),key=st+'|'+cv.width+'|'+ver;
+  if(imgs.length&&!exporting){const st=stepAt((performance.now()-t0)/1000)%totalSteps(),key=st+'|'+cv.width+'|'+ver;
     if(key!==lastKey){render(ctx,cv.width,cv.height,st);if(document.body.classList.contains('clean'))render(ctx2,cv2.width,cv2.height,st);lastKey=key}}
   requestAnimationFrame(tick);
 }
@@ -788,6 +789,63 @@ async function renderAudio(sec){
 }
 
 
+
+// ---------- audio for export ----------
+const ASC_RATES=[96000,88200,64000,48000,44100,32000,24000,22050,16000,12000,11025,8000];
+function makeASC(sr,ch){const fi=Math.max(0,ASC_RATES.indexOf(sr));const v=(2<<11)|(fi<<7)|(ch<<3);return new Uint8Array([v>>8,v&255])}
+async function encodeAAC(abuf){
+  if(!('AudioEncoder' in window)||!('AudioData' in window))return null;
+  const cfg={codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:2,bitrate:192000,aac:{format:'aac'}};
+  try{if(!(await AudioEncoder.isConfigSupported(cfg)).supported)return null}catch(e){return null}
+  const chunks=[];let err=null,desc=null;
+  try{
+    const enc=new AudioEncoder({output:(c,meta)=>{const d=new Uint8Array(c.byteLength);c.copyTo(d);chunks.push({data:d,ts:c.timestamp,dur:c.duration||Math.round(1024/48000*1e6)});if(meta&&meta.decoderConfig&&meta.decoderConfig.description&&!desc)desc=new Uint8Array(meta.decoderConfig.description.buffer?meta.decoderConfig.description.buffer.slice(0):meta.decoderConfig.description)},error:e=>err=e});
+    enc.configure(cfg);
+    const L=abuf.getChannelData(0),R=abuf.getChannelData(1),n=L.length;
+    for(let i=0;i<n;i+=4800){const m=Math.min(4800,n-i),d=new Float32Array(m*2);d.set(L.subarray(i,i+m),0);d.set(R.subarray(i,i+m),m);
+      const ad=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:m,numberOfChannels:2,timestamp:Math.round(i/48000*1e6),data:d});enc.encode(ad);ad.close();
+      if(enc.encodeQueueSize>20)await new Promise(r=>setTimeout(r,2))}
+    await enc.flush();enc.close();
+  }catch(e){err=e}
+  if(err||!chunks.length)return null;
+  // ADTS-wrapped frames (start with 0xFFF) are not valid inside MP4: strip the 7-byte header
+  for(const c of chunks)if(c.data[0]===0xFF&&(c.data[1]&0xF0)===0xF0)c.data=c.data.subarray((c.data[1]&1)?7:9);
+  const t0=chunks[0].ts;for(const c of chunks)c.ts-=t0;
+  return{chunks,sr:48000,ch:2,asc:desc&&desc.length>=2?desc:makeASC(48000,2)};
+}
+let mp4boxP=null;
+function loadMP4Box(){if(window.MP4Box)return Promise.resolve();if(!mp4boxP)mp4boxP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js';sc.onload=res;sc.onerror=rej;document.head.append(sc)});return mp4boxP}
+async function recordAAC(abuf,sec,onProg){
+  const mime=['audio/mp4;codecs=mp4a.40.2','audio/mp4'].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m));if(!mime)return null;
+  try{await loadMP4Box()}catch(e){return null}
+  const c=AC();try{await c.resume()}catch(e){}
+  const wasPlaying=!!asrc;stopAudio();
+  const dst=c.createMediaStreamDestination(),src=c.createBufferSource();src.buffer=abuf;src.connect(dst);
+  const rec=new MediaRecorder(dst.stream,{mimeType:mime,audioBitsPerSecond:192000}),parts=[];
+  rec.ondataavailable=e=>e.data.size&&parts.push(e.data);const done=new Promise(r=>rec.onstop=r);
+  rec.start(250);src.start();const s0=performance.now();
+  await new Promise(r=>{const tk=()=>{const el=(performance.now()-s0)/1000;onProg&&onProg(Math.min(100,Math.round(el/sec*100)));if(el>=sec+.35)r();else setTimeout(tk,200)};tk()});
+  try{src.stop()}catch(e){}rec.stop();await done;if(wasPlaying)playMusic();
+  return demuxAAC(await new Blob(parts).arrayBuffer(),sec);
+}
+function demuxAAC(ab,sec){
+  return new Promise(res=>{
+    try{
+      const f=MP4Box.createFile(),out=[];let tr=null;
+      f.onError=()=>res(null);
+      f.onReady=info=>{tr=(info.audioTracks||[])[0];if(!tr||!/^mp4a/.test(tr.codec)){tr=null;return}f.setExtractionOptions(tr.id,null,{nbSamples:1e9});f.start()};
+      f.onSamples=(id,u,ss)=>{for(const x of ss)out.push(x)};
+      ab.fileStart=0;f.appendBuffer(ab);f.flush();
+      setTimeout(()=>{
+        if(!tr||!out.length)return res(null);
+        let asc=null;try{asc=f.getTrackById(tr.id).mdia.minf.stbl.stsd.entries[0].esds.esd.descs[0].descs[0].data}catch(e){}
+        const sr=tr.audio.sample_rate,ch=tr.audio.channel_count,ts0=out[0].cts,lim=sec*1e6,chunks=[];
+        for(const x of out){const ts=Math.round((x.cts-ts0)/x.timescale*1e6);if(ts>=lim)break;chunks.push({data:new Uint8Array(x.data),ts,dur:Math.round(x.duration/x.timescale*1e6)})}
+        res(chunks.length?{chunks,sr,ch,asc:asc?new Uint8Array(asc):makeASC(sr,ch)}:null);
+      },0);
+    }catch(e){res(null)}
+  });
+}
 // ---------- export ----------
 let lastFile=null;
 async function saveFile(){
@@ -810,6 +868,7 @@ const isApple=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform=
 $('exp').onclick=async()=>{
   if(!imgs.length)return;
   if(aud){try{AC().resume()}catch(e){}}
+  exporting=true;imgs.forEach(im=>{try{prep(im)}catch(e){}});
   const btn=$('exp');btn.disabled=true;$('expT').textContent=t('Creando video…');$('expBox').hidden=false;$('out').textContent='';
   const msg=$('expMsg'),bar=$('progI');
   try{await document.fonts.load(fontStr(40))}catch(e){}
@@ -820,31 +879,24 @@ $('exp').onclick=async()=>{
   const stepOf=k=>Math.floor(k*S.fx/FPS+1e-6)%tot;
   try{
     if(!('VideoEncoder' in window)||!window.Mp4Muxer)throw new Error('nowc');
-    // Safari's own audio encoder is unreliable, so with music it records instead (Safari then writes AAC audio itself)
-    if(abuf&&isApple)throw new Error('nowc');
     let cfg=null;
     for(const codec of['avc1.640028','avc1.4d0028','avc1.42e028','avc1.640033','avc1.42e033']){
       const c={codec,width:W,height:H,bitrate:W*H*5,framerate:FPS,avc:{format:'avc'}};
       try{if((await VideoEncoder.isConfigSupported(c)).supported){cfg=c;break}}catch(e){}
     }
     if(!cfg)throw new Error('nowc');
-    let acfg=null,acodec=null;
-    if(abuf){
-      if(!('AudioEncoder' in window))throw new Error('nowc');
-      for(const[c,m]of[['mp4a.40.2','aac']]){const t={codec:c,sampleRate:48000,numberOfChannels:2,bitrate:192000,aac:{format:'aac'}};try{if((await AudioEncoder.isConfigSupported(t)).supported){acfg=t;acodec=m;break}}catch(e){}}
-      if(!acfg)throw new Error('nowc');
-    }
-    const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},...(abuf?{audio:{codec:acodec,numberOfChannels:2,sampleRate:48000}}:{}),fastStart:'in-memory'});
+    // Music: AAC from the browser's audio encoder, or (Safari without one) an audio-only recording whose AAC frames are copied in.
+    // Either way the picture is built frame by frame, so the video always has an exact, constant 30 fps.
+    let aud2=null;
     if(abuf){
       msg.textContent=t('Codificando la música…');
-      let aerr=null;const aenc=new AudioEncoder({output:(ch,meta)=>{if(meta&&meta.decoderConfig&&!meta.decoderConfig.description)meta={...meta,decoderConfig:{...meta.decoderConfig,description:new Uint8Array([0x11,0x90])}};muxer.addAudioChunk(ch,meta)},error:e=>aerr=e});
-      aenc.configure(acfg);
-      const L=abuf.getChannelData(0),R=abuf.getChannelData(1),n=L.length;
-      for(let i=0;i<n;i+=4800){const m=Math.min(4800,n-i),d=new Float32Array(m*2);d.set(L.subarray(i,i+m),0);d.set(R.subarray(i,i+m),m);
-        const ad=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:m,numberOfChannels:2,timestamp:Math.round(i/48000*1e6),data:d});aenc.encode(ad);ad.close();
-        if(aenc.encodeQueueSize>20)await new Promise(r=>setTimeout(r,2))}
-      await aenc.flush();if(aerr)throw aerr;aenc.close();
+      aud2=await encodeAAC(abuf);
+      if(!aud2){msg.textContent=t('Preparando la música…');aud2=await recordAAC(abuf,frames/FPS,p=>{$('expT').textContent=t('Preparando la música…')+' '+p+'%'})}
+      if(!aud2)throw new Error('nowc');
     }
+    const muxer=new Mp4Muxer.Muxer({target:new Mp4Muxer.ArrayBufferTarget(),video:{codec:'avc',width:W,height:H,frameRate:FPS},...(aud2?{audio:{codec:'aac',numberOfChannels:aud2.ch,sampleRate:aud2.sr}}:{}),fastStart:'in-memory'});
+    if(aud2){const meta={decoderConfig:{codec:'mp4a.40.2',sampleRate:aud2.sr,numberOfChannels:aud2.ch,description:aud2.asc}};
+      for(const c of aud2.chunks)muxer.addAudioChunkRaw(c.data,'key',c.ts,c.dur,meta)}
     let err=null;
     const enc=new VideoEncoder({output:(ch,meta)=>muxer.addVideoChunk(ch,meta),error:e=>err=e});
     enc.configure(cfg);
@@ -884,7 +936,7 @@ $('exp').onclick=async()=>{
       await offerFile(new Blob(chunks,{type:mime.split(';')[0]}),'zoom-infinito.'+ext);
     }catch(e2){msg.textContent=e2.message||String(e2)}
   }
-  btn.disabled=false;$('expT').textContent=t('Crear video MP4');bar.style.width='0';
+  exporting=false;lastKey='';btn.disabled=false;$('expT').textContent=t('Crear video MP4');bar.style.width='0';
 };
 
 
