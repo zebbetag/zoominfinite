@@ -76,6 +76,7 @@ body.clean #back{display:grid}
 #card{position:fixed;left:50%;top:calc(50% - 34px);transform:translate(-50%,-50%);width:min(404px,calc(100vw - 24px));height:min(470px,calc(100dvh - 130px));display:flex;flex-direction:column;background:var(--glass);border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(22px) saturate(1.15);-webkit-backdrop-filter:blur(22px) saturate(1.15);box-shadow:0 20px 60px rgba(0,0,0,.35);z-index:4;overflow:hidden;opacity:0;visibility:hidden;pointer-events:none;translate:0 24px;scale:.97;transition:opacity .45s ease,translate .6s cubic-bezier(.2,.8,.2,1),scale .6s cubic-bezier(.2,.8,.2,1),visibility 0s .45s}
 #card.open{opacity:1;visibility:visible;pointer-events:auto;translate:0 0;scale:1;transition:opacity .5s ease .35s,translate .7s cubic-bezier(.2,.8,.2,1) .35s,scale .7s cubic-bezier(.2,.8,.2,1) .35s,visibility 0s}
 #card.open.now{transition-delay:0s}
+#card.exp{height:auto;max-height:calc(100dvh - 130px)}#card.exp #pExport{flex:none;padding:18px 18px 20px}
 body.clean #card{display:none!important}
 @media(max-width:767px){#card{top:auto;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 72px);transform:translateX(-50%);height:min(56dvh,440px)}.rw{grid-template-columns:minmax(0,1fr) 42px 104px}}
 .tabs{display:grid;grid-template-columns:repeat(3,1fr);margin:0 14px;border-bottom:1px solid var(--line);flex:none}
@@ -345,7 +346,7 @@ let view=null;
 const card=$('card'),panes=['pVideo','pMusic','pText'],tabB=[...document.querySelectorAll('#tabs button')];
 let tab='pVideo';
 function show(){
-  card.classList.toggle('now',!wasHero);card.classList.toggle('open',!!view);card.setAttribute('aria-hidden',!view);if('inert' in card)card.inert=!view;
+  card.classList.toggle('now',!wasHero);card.classList.toggle('open',!!view);card.classList.toggle('exp',view==='exp');card.setAttribute('aria-hidden',!view);if('inert' in card)card.inert=!view;
   $('down').hidden=!(view==='set'&&tab==='pVideo');
   $('bSet').classList.toggle('on',view==='set');$('bExp').classList.toggle('on',view==='exp');
   $('bSet').setAttribute('aria-pressed',view==='set');$('bExp').setAttribute('aria-pressed',view==='exp');
@@ -361,7 +362,7 @@ function dockDown(){wasHero=document.body.classList.contains('hero');document.bo
 $('bSet').onclick=()=>{dockDown();view=view==='set'?null:'set';show();wasHero=false};
 $('bExp').onclick=()=>{dockDown();view=view==='exp'?null:'exp';show();wasHero=false};
 tabB.forEach(b=>b.onclick=()=>{tab=b.dataset.t;show()});
-$('bEye').onclick=()=>{dockDown();wasHero=false;document.body.classList.add('clean');playMusic()};
+$('bEye').onclick=()=>{document.body.classList.add('clean');playMusic()};
 const unclean=()=>{document.body.classList.remove('clean')};
 $('back').onclick=unclean;
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(document.body.classList.contains('clean'))unclean();else if(view){view=null;show()}}});
@@ -513,7 +514,15 @@ $('afile').onchange=async e=>{
   try{loadSong(await AC().decodeAudioData(await f.arrayBuffer()),f.name)}
   catch(err){aud=null;$('musName').textContent='No se pudo leer ese archivo de audio. Prueba con MP3, M4A o WAV.'}
 };
-(async()=>{try{const r=await fetch('cancion.mp3');if(!r.ok)return;const b=await r.arrayBuffer();if(aud)return;loadSong(await AC().decodeAudioData(b),'vintage vuitton - earfzilla - earfzilla.mp3')}catch(e){console.warn('Sin canción por defecto',e)}})();
+{
+  const DEF_NAME='vintage vuitton - earfzilla - earfzilla.mp3';
+  const useSong=async bytes=>{if(aud)return;try{loadSong(await AC().decodeAudioData(bytes),DEF_NAME)}catch(e){console.warn('Sin canción por defecto',e)}};
+  const fromScript=()=>{const sc=document.createElement('script');sc.src='cancion.js';
+    sc.onload=()=>{const b64=window.__SONG;if(!b64)return;const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);window.__SONG=null;useSong(u.buffer)};
+    sc.onerror=()=>console.warn('No se pudo cargar cancion.js');document.body.append(sc)};
+  $('musName').textContent='Cargando '+DEF_NAME+'…';
+  fromScript();
+}
 
 async function renderAudio(sec){
   const sr=48000,off=new OfflineAudioContext(2,Math.ceil(sec*sr),sr),g=off.createGain(),seg=aud.e-aud.s,vol=S.aV/100;
